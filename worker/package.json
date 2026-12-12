@@ -1,0 +1,1 @@
+{"name":"ltx-tamil-video-worker","private":true,"version":"0.1.0","type":"module","scripts":{"check":"tsc --noEmit","deploy":"wrangler deploy","dev":"wrangler dev"},"devDependencies":{"@cloudflare/workers-types":"^5.20261210.1","typescript":"^5.9.3","wrangler":"^4.173.1"}}

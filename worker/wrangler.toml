@@ -1,0 +1,10 @@
+name = "ltx-tamil-video-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-12"
+
+[vars]
+GPU_SERVICE_URL = "https://REPLACE-WITH-PRIVATE-GPU-API-HOST"
+
+# Set secrets with wrangler secret put API_TOKEN
+# Set secrets with wrangler secret put GPU_SERVICE_TOKEN
+# Never commit real credentials.

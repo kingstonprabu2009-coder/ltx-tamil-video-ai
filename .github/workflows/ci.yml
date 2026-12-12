@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate project contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check required files and secrets hygiene
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f README.md
+          test -f docs/WORKFLOW.md
+          test -f docs/ARCHITECTURE.md
+          test -f contracts/openapi.yaml
+          test -f .env.example
+          test ! -f .env
+          if grep -RInE '(sk-[A-Za-z0-9]{20,}|Bearer [A-Za-z0-9._-]{20,}|-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----)' --exclude-dir=.git --exclude='*.lock' .; then
+            echo "::error::Possible secret material detected"
+            exit 1
+          fi
+      - name: Validate OpenAPI YAML
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install --disable-pip-version-check pyyaml
+          python - <<'PY'
+          import yaml
+          with open("contracts/openapi.yaml", encoding="utf-8") as f:
+              spec = yaml.safe_load(f)
+          assert spec["openapi"].startswith("3.")
+          assert "/v1/video/jobs" in spec["paths"]
+          assert "/v1/video/jobs/{job_id}" in spec["paths"]
+          assert "/v1/video/jobs/{job_id}/result" in spec["paths"]
+          print("OpenAPI contract: OK")
+          PY
