@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var imageLabel: TextView
     private lateinit var preview: ImageView
+    private lateinit var emptyPreview: View
     private lateinit var createButton: Button
     private lateinit var videoView: VideoView
     private lateinit var durationButtons: List<TextView>
@@ -83,7 +84,7 @@ class MainActivity : Activity() {
         val headline = TextView(this).apply {
             text = "Make stills\nmove."
             textSize = 34f
-            lineSpacingMultiplier = 0.98f
+            setLineSpacing(0f, 0.98f)
             setTextColor(white)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setPadding(0, dp(28), 0, dp(5))
@@ -127,6 +128,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(5), 0, 0)
         })
         previewCard.addView(emptyState, FrameLayout.LayoutParams(-1, dp(210)))
+        emptyPreview = emptyState
         imageLabel = TextView(this).apply {
             text = "No image selected"
             textSize = 12f
@@ -284,7 +286,7 @@ class MainActivity : Activity() {
         textSize = 12f
         setTextColor(white)
         setHintTextColor(muted)
-        singleLine = true
+        setSingleLine(true)
         setPadding(dp(13), 0, dp(13), 0)
         background = rounded(panel, 11, Color.rgb(43, 53, 67), dp(1))
     }
@@ -333,12 +335,14 @@ class MainActivity : Activity() {
             imageLabel.text = uri.lastPathSegment ?: "Image selected"
             try {
                 contentResolver.openInputStream(uri)?.use { input ->
-                    val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    val options = BitmapFactory.Options().apply { inSampleSize = 4 }
                     preview.setImageBitmap(BitmapFactory.decodeStream(input, null, options))
                 }
                 preview.visibility = View.VISIBLE
+                emptyPreview.visibility = View.GONE
             } catch (_: Exception) {
                 preview.visibility = View.GONE
+                emptyPreview.visibility = View.VISIBLE
             }
         }
     }
