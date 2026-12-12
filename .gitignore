@@ -5,6 +5,7 @@ node_modules/
 .wrangler/
 .gradle/
 local.properties
+apk-artifact/
 __pycache__/
 .pytest_cache/
 .venv/
