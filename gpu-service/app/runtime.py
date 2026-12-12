@@ -11,6 +11,7 @@ FILES = {
     "text_encoder": MODEL_ROOT / "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors",
     "video_vae": MODEL_ROOT / "vae/ltx-2.5-video-vae-bf16.safetensors",
     "audio_vae": MODEL_ROOT / "vae/ltx-2.5-audio-vae-bf16.safetensors",
+    "duration_head": MODEL_ROOT / "model_patches/ltx-2.5-duration-head-bf16.safetensors",
     "spatial_upsampler": MODEL_ROOT / "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
 }
 
@@ -33,17 +34,22 @@ def readiness() -> dict:
 
 
 def build_command(image_path: Path, output_path: Path, prompt: str, duration_seconds: int) -> list[str]:
+    if duration_seconds not in {10, 15, 20}:
+        raise ValueError("duration_seconds must be 10, 15, or 20")
     width = int(os.getenv("LTX_OUTPUT_WIDTH", "768"))
     height = int(os.getenv("LTX_OUTPUT_HEIGHT", "512"))
     if width % 32 or height % 32:
         raise ValueError("LTX_OUTPUT_WIDTH and LTX_OUTPUT_HEIGHT must be divisible by 32")
     frames = duration_seconds * 24 + 1
+    if frames % 8 != 1:
+        raise ValueError("LTX frame count must satisfy frames % 8 == 1")
     cmd = [
         "uv", "run", "python", "-m", "ltx_pipelines.distilled",
         "--transformer-path", str(FILES["transformer"]),
         "--text-encoder-path", str(FILES["text_encoder"]),
         "--video-vae-path", str(FILES["video_vae"]),
         "--audio-vae-path", str(FILES["audio_vae"]),
+        "--duration-head-path", str(FILES["duration_head"]),
         "--spatial-upsampler-path", str(FILES["spatial_upsampler"]),
         "--image", str(image_path), "0", "1.0",
         "--num-frames", str(frames),
@@ -80,7 +86,6 @@ async def run_pipeline(image_path: Path, output_path: Path, prompt: str, duratio
         await process.wait()
         raise RuntimeError("ltx_generation_timeout") from None
     if process.returncode != 0:
-        # Keep full logs on the host only; never return model paths or secrets to clients.
         log_path = output_path.with_suffix(".log")
         log_path.write_bytes((stderr or b"")[-12000:])
         raise RuntimeError("ltx_generation_failed")

@@ -2,17 +2,23 @@ package com.ltxtamil.video
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.MediaController
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import android.widget.VideoView
 import org.json.JSONObject
@@ -28,97 +34,280 @@ class MainActivity : Activity() {
     private lateinit var endpoint: EditText
     private lateinit var apiToken: EditText
     private lateinit var motionPrompt: EditText
-    private lateinit var duration: Spinner
     private lateinit var status: TextView
     private lateinit var imageLabel: TextView
+    private lateinit var preview: ImageView
     private lateinit var createButton: Button
     private lateinit var videoView: VideoView
+    private lateinit var durationButtons: List<TextView>
+    private var durationSeconds = 10
     private var selectedImage: Uri? = null
+
+    private val ink = Color.rgb(10, 13, 18)
+    private val panel = Color.rgb(19, 24, 32)
+    private val panelRaised = Color.rgb(25, 31, 41)
+    private val muted = Color.rgb(143, 155, 171)
+    private val cyan = Color.rgb(93, 220, 238)
+    private val white = Color.rgb(239, 245, 250)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = ink
+        window.navigationBarColor = ink
+        window.decorView.systemUiVisibility = 0
         buildScreen()
     }
 
     private fun buildScreen() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(24))
-        }
-        fun label(value: String) {
-            content.addView(TextView(this).apply {
-                text = value
-                textSize = 15f
-                setPadding(0, dp(12), 0, dp(5))
-            })
-        }
-        fun field(hintText: String, input: Int = InputType.TYPE_CLASS_TEXT): EditText {
-            return EditText(this).apply {
-                hint = hintText
-                inputType = input
-                textSize = 15f
-                setSingleLine(input == InputType.TYPE_CLASS_TEXT)
-                content.addView(this, LinearLayout.LayoutParams(-1, -2))
-            }
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+            setBackgroundColor(ink)
         }
 
-        content.addView(TextView(this).apply {
-            text = "LTX Tamil Video AI"
-            textSize = 25f
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brand = TextView(this).apply {
+            text = "LTX  /  MOTION LAB"
+            textSize = 12f
+            letterSpacing = 0.16f
+            setTextColor(cyan)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+        top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(pill("SELF-HOSTED", cyan))
+        content.addView(top)
+
+        val headline = TextView(this).apply {
+            text = "Make stills\nmove."
+            textSize = 34f
+            lineSpacingMultiplier = 0.98f
+            setTextColor(white)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setPadding(0, dp(28), 0, dp(5))
+        }
+        content.addView(headline)
+        content.addView(bodyText("Image-to-video studio  ·  Powered by LTX-2.5", 13f))
+
+        sectionTitle(content, "01", "SOURCE IMAGE")
+        val previewCard = FrameLayout(this).apply {
+            background = rounded(panel, 20)
+            clipToOutline = true
+        }
+        preview = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        previewCard.addView(preview, FrameLayout.LayoutParams(-1, dp(210)))
+        val emptyState = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        emptyState.addView(TextView(this).apply {
+            text = "＋"
+            textSize = 38f
+            setTextColor(cyan)
+            gravity = Gravity.CENTER
         })
-        content.addView(TextView(this).apply {
-            text = "Image-to-video only · LTX model"
-            textSize = 13f
+        emptyState.addView(TextView(this).apply {
+            text = "Drop your first frame"
+            textSize = 16f
+            setTextColor(white)
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
         })
-
-        label("Cloudflare Worker URL")
-        endpoint = field("https://your-worker.workers.dev").apply {
-            setText("https://YOUR-WORKER.workers.dev")
+        emptyState.addView(TextView(this).apply {
+            text = "JPG · PNG · WEBP"
+            textSize = 11f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, 0)
+        })
+        previewCard.addView(emptyState, FrameLayout.LayoutParams(-1, dp(210)))
+        imageLabel = TextView(this).apply {
+            text = "No image selected"
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(2), dp(9), 0, dp(8))
         }
-
-        label("API token (not saved)")
-        apiToken = field("Paste your API token", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-
-        label("Starting image")
-        imageLabel = TextView(this).apply { text = "No image selected" }
+        content.addView(previewCard, LinearLayout.LayoutParams(-1, dp(210)))
         content.addView(imageLabel)
-        content.addView(Button(this).apply {
-            text = "Choose image"
-            setOnClickListener { chooseImage() }
-        })
+        val choose = actionButton("Choose image", false)
+        choose.setOnClickListener { chooseImage() }
+        content.addView(choose, LinearLayout.LayoutParams(-1, dp(48)))
 
-        label("Motion prompt")
-        motionPrompt = field("Describe how the image should move", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE).apply {
-            minLines = 3
-            maxLines = 5
-            gravity = android.view.Gravity.TOP
-            setSingleLine(false)
+        sectionTitle(content, "02", "MOTION DIRECTION")
+        motionPrompt = EditText(this).apply {
+            hint = "Describe the camera movement, subject motion and atmosphere…"
+            setHintTextColor(Color.rgb(105, 118, 135))
+            setTextColor(white)
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 4
+            maxLines = 6
+            gravity = Gravity.TOP
+            setPadding(dp(15), dp(14), dp(15), dp(14))
+            background = rounded(panelRaised, 14, Color.rgb(43, 53, 67), dp(1))
         }
+        content.addView(motionPrompt, LinearLayout.LayoutParams(-1, dp(126)))
 
-        label("Clip duration")
-        duration = Spinner(this)
-        duration.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("10 seconds", "15 seconds", "20 seconds"))
-        content.addView(duration, LinearLayout.LayoutParams(-1, -2))
+        sectionTitle(content, "03", "CLIP LENGTH")
+        val durationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        durationButtons = listOf(10, 15, 20).map { seconds ->
+            val chip = TextView(this).apply {
+                text = "$seconds sec"
+                gravity = Gravity.CENTER
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(12), dp(13), dp(12), dp(13))
+                setOnClickListener {
+                    durationSeconds = seconds
+                    refreshDurationButtons()
+                }
+            }
+            durationRow.addView(chip, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+                if (seconds != 10) marginStart = dp(8)
+            })
+            chip
+        }
+        content.addView(durationRow)
+        refreshDurationButtons()
 
-        createButton = Button(this).apply {
-            text = "Generate video"
+        sectionTitle(content, "04", "RENDER")
+        createButton = actionButton("Generate video  →", true).apply {
             setOnClickListener { submitJob() }
         }
-        content.addView(createButton, LinearLayout.LayoutParams(-1, -2))
-
+        content.addView(createButton, LinearLayout.LayoutParams(-1, dp(54)))
         status = TextView(this).apply {
-            text = "Ready. Connect a deployed Worker and GPU service to generate."
-            textSize = 14f
-            setPadding(0, dp(12), 0, dp(12))
+            text = "READY  ·  Connect your Worker and GPU host to render."
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(2), dp(13), dp(2), dp(13))
         }
         content.addView(status)
 
-        videoView = VideoView(this)
-        content.addView(videoView, LinearLayout.LayoutParams(-1, dp(260)))
+        val outputLabel = TextView(this).apply {
+            text = "OUTPUT PREVIEW"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(cyan)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(12), 0, dp(10))
+        }
+        content.addView(outputLabel)
+        videoView = VideoView(this).apply { setBackgroundColor(Color.BLACK) }
+        content.addView(videoView, LinearLayout.LayoutParams(-1, dp(220)))
 
-        val scroll = ScrollView(this)
-        scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
+        sectionTitle(content, "ADVANCED", "CONNECTION")
+        endpoint = connectionField("Cloudflare Worker URL", "https://your-worker.workers.dev")
+        content.addView(endpoint, LinearLayout.LayoutParams(-1, dp(52)))
+        apiToken = connectionField("API token · not saved", "")
+        apiToken.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        content.addView(apiToken, LinearLayout.LayoutParams(-1, dp(52)))
+
+        val footer = TextView(this).apply {
+            text = "LTX-2.5  /  IMAGE-TO-VIDEO ONLY"
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTextColor(Color.rgb(83, 96, 113))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(28), 0, 0)
+        }
+        content.addView(footer)
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(ink)
+            isFillViewport = true
+            addView(content, ViewGroup.LayoutParams(-1, -2))
+        }
         setContentView(scroll)
+    }
+
+    private fun sectionTitle(parent: LinearLayout, number: String, title: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(25), 0, dp(11))
+        }
+        row.addView(TextView(this).apply {
+            text = number
+            textSize = 10f
+            setTextColor(cyan)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        row.addView(TextView(this).apply {
+            text = title
+            textSize = 11f
+            letterSpacing = 0.12f
+            setTextColor(white)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), 0, 0, 0)
+        })
+        parent.addView(row)
+    }
+
+    private fun bodyText(value: String, size: Float) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(muted)
+    }
+
+    private fun pill(value: String, color: Int) = TextView(this).apply {
+        text = value
+        textSize = 9f
+        letterSpacing = 0.1f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(color)
+        setPadding(dp(10), dp(7), dp(10), dp(7))
+        background = rounded(Color.rgb(23, 42, 49), 20, Color.rgb(43, 89, 99), dp(1))
+    }
+
+    private fun actionButton(label: String, primary: Boolean) = Button(this).apply {
+        text = label
+        textSize = 14f
+        isAllCaps = false
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (primary) ink else white)
+        background = rounded(if (primary) cyan else panelRaised, 13, if (primary) cyan else Color.rgb(54, 66, 82), dp(1))
+        stateListAnimator = null
+    }
+
+    private fun connectionField(hintText: String, value: String) = EditText(this).apply {
+        hint = hintText
+        setText(value)
+        textSize = 12f
+        setTextColor(white)
+        setHintTextColor(muted)
+        singleLine = true
+        setPadding(dp(13), 0, dp(13), 0)
+        background = rounded(panel, 11, Color.rgb(43, 53, 67), dp(1))
+    }
+
+    private fun rounded(color: Int, radius: Int, strokeColor: Int? = null, strokeWidth: Int = 0) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (strokeColor != null && strokeWidth > 0) setStroke(strokeWidth, strokeColor)
+        }
+
+    private fun refreshDurationButtons() {
+        durationButtons.forEachIndexed { index, chip ->
+            val seconds = listOf(10, 15, 20)[index]
+            val selected = seconds == durationSeconds
+            chip.setTextColor(if (selected) ink else muted)
+            chip.background = rounded(
+                if (selected) cyan else panel,
+                12,
+                if (selected) cyan else Color.rgb(43, 53, 67),
+                dp(1)
+            )
+        }
     }
 
     private fun chooseImage() {
@@ -139,9 +328,18 @@ class MainActivity : Activity() {
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } catch (_: SecurityException) {
-                // The temporary picker grant remains usable for this session.
+                // Temporary picker grant remains usable for this session.
             }
             imageLabel.text = uri.lastPathSegment ?: "Image selected"
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    preview.setImageBitmap(BitmapFactory.decodeStream(input, null, options))
+                }
+                preview.visibility = View.VISIBLE
+            } catch (_: Exception) {
+                preview.visibility = View.GONE
+            }
         }
     }
 
@@ -150,15 +348,15 @@ class MainActivity : Activity() {
         val base = endpoint.text.toString().trim().trimEnd('/')
         val token = apiToken.text.toString().trim()
         val prompt = motionPrompt.text.toString().trim()
-        val seconds = listOf(10, 15, 20)[duration.selectedItemPosition.coerceIn(0, 2)]
+        val seconds = durationSeconds
 
         if (image == null) { showStatus("Choose an image first."); return }
-        if (!base.startsWith("https://")) { showStatus("Use a valid HTTPS Worker URL."); return }
+        if (!base.startsWith("https://") || base.contains("your-worker")) { showStatus("Enter your deployed HTTPS Worker URL."); return }
         if (token.isBlank()) { showStatus("Enter the API token."); return }
         if (prompt.isBlank()) { showStatus("Enter a motion prompt."); return }
 
         createButton.isEnabled = false
-        showStatus("Uploading image…")
+        showStatus("UPLOADING  ·  Sending source image…")
         executor.execute {
             try {
                 val job = uploadImage(base, token, image, prompt, seconds)
@@ -167,7 +365,7 @@ class MainActivity : Activity() {
                 pollUntilComplete(base, token, jobId)
                 val resultFile = downloadResult(base, token, jobId)
                 runOnUiThread {
-                    status.text = "Video ready."
+                    status.text = "COMPLETE  ·  Video ready."
                     videoView.setVideoURI(Uri.fromFile(resultFile))
                     videoView.setMediaController(MediaController(this))
                     videoView.setOnPreparedListener { player ->
@@ -178,7 +376,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    status.text = "Generation unavailable: ${error.message ?: "Unknown error"}"
+                    status.text = "RENDER FAILED  ·  ${error.message ?: "Unknown error"}"
                     createButton.isEnabled = true
                 }
             }
@@ -239,7 +437,7 @@ class MainActivity : Activity() {
             val job = JSONObject(body)
             val state = job.optString("status", "unknown")
             val progress = job.optInt("progress", -1)
-            showStatus(if (progress >= 0) "Job $state · $progress%" else "Job $state…")
+            showStatus(if (progress >= 0) "RENDERING  ·  $state  ·  $progress%" else "RENDERING  ·  $state")
             when (state) {
                 "succeeded" -> return
                 "failed" -> throw IOException(job.optString("error_code", "Generation failed"))
